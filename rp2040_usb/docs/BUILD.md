@@ -3,6 +3,20 @@
 You need four things: **CMake**, **Ninja**, **Python 3**, an **Arm GNU
 toolchain** (`arm-none-eabi-gcc`), and a checkout of the **pico-sdk**.
 
+## 0. Get the source (monorepo + LittleFS submodule)
+
+This firmware lives in `rp2040_usb/` inside the
+[markdowndevice](https://github.com/mcaddy/markdowndevice) monorepo, and LittleFS
+is a git **submodule** (`src/littlefs`). Populate it after cloning, or the build
+will fail with missing `lfs.h`:
+
+```sh
+git clone https://github.com/mcaddy/markdowndevice.git
+cd markdowndevice
+git submodule update --init rp2040_usb/src/littlefs
+cd rp2040_usb        # all commands below are run from here
+```
+
 ## 1. Toolchain + SDK
 
 The easiest all-in-one is the official **Raspberry Pi Pico** VS Code extension,

@@ -1,0 +1,14 @@
+# Normalize line endings: store text as LF in the repo and check it out as LF
+# on every platform, so Windows checkouts don't create CRLF churn.
+* text=auto eol=lf
+
+# Known binaries — never treat as text / never normalize or line-diff.
+*.uf2  binary
+*.bin  binary
+*.elf  binary
+*.hex  binary
+*.map  binary
+*.png  binary
+*.ico  binary
+*.gz   binary
+*.zip  binary
