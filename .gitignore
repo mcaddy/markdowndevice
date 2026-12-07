@@ -1,12 +1,26 @@
+# markdowndevice monorepo — top-level ignores.
+# Per-variant ignores also live in rp2040_usb/.gitignore.
+
+# ---- ESP32 / ESP-IDF (esp32/) ----------------------------------------------
+# Build output (large) and component-manager cache (re-fetched from
+# dependencies.lock). sdkconfig is generated from sdkconfig.defaults on first
+# build; keep only the defaults under version control.
+esp32/build/
+esp32/managed_components/
+esp32/sdkconfig
+esp32/sdkconfig.old
+esp32/dependencies.lock.bak
+
+# ---- Editor / IDE ----------------------------------------------------------
+# These hold absolute, machine-specific paths (IDF install, toolchain, COM
+# port). Don't commit them; see esp32/README.md for how to configure locally.
+.vscode/
+esp32/.vscode/
+
+# ---- Claude Code local data ------------------------------------------------
+.claude/
+
+# ---- Misc ------------------------------------------------------------------
 /build/
-*.uf2
-*.elf
-*.bin
-*.hex
-*.map
-*.dis
-# generated web bundle
-src/web_assets.h
-# local toolchain/sdk (kept outside repo anyway)
-/pico-sdk/
-arm-toolchain.zip
+*.swp
+.DS_Store

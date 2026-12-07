@@ -1,0 +1,18 @@
+# Partition table for the ESP32 markdown device.
+#
+# Layout for a 4 MB flash module:
+#   - nvs       : Wi-Fi/PHY calibration + general NVS (required by esp_wifi).
+#   - phy_init  : RF calibration data.
+#   - factory   : the application image (1.5 MB is ample for this firmware).
+#   - docs      : LittleFS document store (1 MiB), mounted at /docs.
+#               : subtype "littlefs" (0x83) — matches joltwallet/esp_littlefs.
+#
+# The "docs" partition survives an ordinary app re-flash (SPEC STO / DOC-8);
+# `idf.py erase-flash` wipes it. Resize "docs" (and "factory") to fit other
+# flash sizes; keep "docs" a multiple of the 4 KB sector.
+#
+# Name,     Type, SubType,   Offset,   Size,     Flags
+nvs,        data, nvs,       0x9000,   0x6000,
+phy_init,   data, phy,       0xf000,   0x1000,
+factory,    app,  factory,   0x10000,  0x180000,
+docs,       data, littlefs,  ,         0x100000,

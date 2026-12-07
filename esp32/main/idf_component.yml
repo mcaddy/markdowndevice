@@ -1,0 +1,6 @@
+## Managed component dependencies (resolved by the IDF component manager).
+## LittleFS document store — provides esp_vfs_littlefs_register() + POSIX VFS.
+dependencies:
+  idf:
+    version: ">=5.0"
+  joltwallet/littlefs: "^1.23.3"

@@ -1,0 +1,34 @@
+# Default sdkconfig for the ESP32 markdown device.
+# Copied into sdkconfig on first `idf.py build`; override via `idf.py menuconfig`.
+
+# ---- Flash size --------------------------------------------------------------
+# partitions.csv lays out factory (1.5 MiB) + docs LittleFS (1 MiB) and ends at
+# ~2.6 MB, so it needs a >=4 MB part. The IDF default is 2 MB, which is too small
+# and fails partition-table generation — pin 4 MB here (ESP32-WROOM-32 devkits).
+# For an 8/16 MB module bump this and grow the "docs" row in partitions.csv.
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_ESPTOOLPY_FLASHSIZE="4MB"
+
+# ---- Custom partition table (adds the LittleFS "docs" partition) ------------
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# ---- lwIP: we reuse the raw TCP API HTTP server from the RP2040 variant ------
+# ESP-IDF runs lwIP with an OS thread, so the raw tcp_* API must be serialised
+# against the tcpip thread. Core locking lets us set up the listener via
+# tcpip_callback() and keeps the raw callbacks safe.
+CONFIG_LWIP_TCPIP_CORE_LOCKING=y
+# Asserts if a raw call happens off the tcpip thread — keep on during bring-up,
+# safe to drop later for a small performance win.
+CONFIG_LWIP_CHECK_THREAD_SAFETY=y
+
+# ---- SoftAP + its built-in DHCP server --------------------------------------
+CONFIG_ESP_WIFI_SOFTAP_SUPPORT=y
+CONFIG_LWIP_DHCPS=y
+# DHCP server offers its own IP (192.168.4.1) as the DNS server, so the captive
+# DNS responder catches every lookup (v5.x auto-behaviour; we also set it
+# explicitly in wifi_ap.c for forward-compat with IDF 6.0).
+CONFIG_LWIP_DHCPS_ADD_DNS=y
+
+# ---- Trim ----
+CONFIG_LWIP_IPV6=n

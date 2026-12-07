@@ -1,0 +1,49 @@
+menu "Markdown Device (Wi-Fi AP)"
+
+    config MD_WIFI_SSID
+        string "SoftAP SSID"
+        default "markdowndevice"
+        help
+            Wi-Fi network name the device broadcasts. The host joins this to
+            reach the editor.
+
+    config MD_WIFI_PASSWORD
+        string "SoftAP password (WPA2)"
+        default "markdown-edit"
+        help
+            WPA2-PSK passphrase. MUST be 8-63 characters. Leave EMPTY for an
+            open network (no password) — easier on constrained e-reader
+            browsers but anyone in range can read/edit documents. Change the
+            default before deploying.
+
+    config MD_WIFI_CHANNEL
+        int "Wi-Fi channel"
+        range 1 13
+        default 1
+
+    config MD_WIFI_MAX_CONN
+        int "Max simultaneous clients"
+        range 1 10
+        default 4
+        help
+            Upper bound on associated stations. Keep low to bound RAM.
+
+    config MD_STATUS_LED_ENABLE
+        bool "Enable status LED"
+        default y
+
+    config MD_STATUS_LED_GPIO
+        int "Status LED GPIO"
+        depends on MD_STATUS_LED_ENABLE
+        default 2
+        help
+            GPIO for the status LED (many ESP32 devkits wire an LED to GPIO2).
+            Fast blink = no client associated; slow blink = a client is
+            connected.
+
+    config MD_STATUS_LED_ACTIVE_LOW
+        bool "Status LED is active-low"
+        depends on MD_STATUS_LED_ENABLE
+        default n
+
+endmenu
