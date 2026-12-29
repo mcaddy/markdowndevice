@@ -296,6 +296,11 @@ requests incrementally as bytes arrive and streams responses.
   limits** a port MUST enforce to bound memory. (Note the layering: the HTTP
   body buffer cap is 80 KiB while a single stored document is capped at 64 KiB;
   the extra headroom covers form field overhead on `/save`.)
+- **HTTP-10** Once an over-limit condition is detected the request parser MUST
+  reply with the mandated status from the table above (`431`/`413`/`500`), and
+  normal route dispatch MUST NOT then run and supersede it — otherwise the
+  oversize request surfaces a misleading `400`/`303` instead of the correct
+  code.
 
 ---
 

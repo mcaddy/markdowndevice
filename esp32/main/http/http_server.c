@@ -776,7 +776,10 @@ static err_t on_recv(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err_t err) 
 
   if (c->request_ready && !c->responded) {
     c->responded = 1;
-    dispatch(c);
+    /* feed() may have already staged an error (431/413/500). Only dispatch
+     * when nothing is staged, otherwise that error status is overwritten by
+     * the route handler (e.g. oversize body -> 400 "Empty body"). */
+    if (c->src == SRC_NONE) dispatch(c);
     http_pump(c);
   }
   return ERR_OK;
