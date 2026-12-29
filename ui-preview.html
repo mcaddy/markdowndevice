@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Markdown Editor — UI preview</title>
+<!-- Uses the REAL shared assets so this previews exactly what the device serves.
+     Open directly in a browser. Toggle your OS light/dark mode to see both themes;
+     the forms don't post (there's no server) — this is a visual preview only. -->
+<link rel="stylesheet" href="rp2040_usb/web/style.css">
+</head>
+<body>
+
+<!-- ===================== HOME (mirrors render_home) ===================== -->
+<h1>Markdown Editor</h1>
+
+<section class="card"><h2>Documents</h2><ul class="docs">
+  <li><a class="doc" href="#">notes.md</a> <span class="sz">2048 B</span> <a class="btn" href="#">download</a> <form class="inline" onsubmit="return false"><input type="hidden" value="notes.md"><button class="btn danger" type="submit">delete</button></form></li>
+  <li><a class="doc" href="#">project-ideas.md</a> <span class="sz">8192 B</span> <a class="btn" href="#">download</a> <form class="inline" onsubmit="return false"><input type="hidden" value="project-ideas.md"><button class="btn danger" type="submit">delete</button></form></li>
+  <li><a class="doc" href="#">todo.md</a> <span class="sz">311 B</span> <a class="btn" href="#">download</a> <form class="inline" onsubmit="return false"><input type="hidden" value="todo.md"><button class="btn danger" type="submit">delete</button></form></li>
+</ul></section>
+
+<section class="card"><h2>New document</h2>
+<form onsubmit="return false">
+<input type="text" name="name" placeholder="notes.md" required>
+<button class="btn primary" type="submit">Create / open</button></form></section>
+
+<section class="card"><h2>Upload</h2>
+<form onsubmit="return false">
+<input type="file" name="file" accept=".md,.markdown,.txt,text/*" required>
+<button class="btn primary" type="submit">Upload</button></form></section>
+
+<hr style="border:none;border-top:1px dashed var(--line-soft);margin:40px 0">
+<p class="muted">&darr; editor view below (mirrors render_edit)</p>
+
+<!-- ===================== EDITOR (mirrors render_edit) =================== -->
+<div class="topbar"><a class="btn" href="#">&larr; All docs</a><h1 class="fname">project-ideas.md</h1><a class="btn" href="#">Download</a></div>
+
+<form class="editor" onsubmit="return false"><input type="hidden" name="name" value="project-ideas.md">
+<div class="panes">
+<textarea id="src" name="body" spellcheck="false"># Project ideas
+
+A zero-install **markdown appliance** you just plug in.
+
+## Why
+- Works with *JavaScript disabled*
+- Survives power loss
+- No host-side software
+
+## Routes
+| Method | Path     | Action        |
+|--------|----------|---------------|
+| GET    | `/`      | list docs     |
+| POST   | `/save`  | write a doc   |
+
+> The device never renders markdown — the browser does.
+
+```c
+int docstore_sanitize(char *out, const char *in);
+```
+
+[Read the spec](#) for the full contract.
+</textarea>
+<div id="preview" class="preview"></div>
+</div>
+<div class="actions"><button class="btn primary" type="submit">Save</button><span id="status" class="muted"></span></div></form>
+
+<script src="rp2040_usb/web/md.js"></script>
+<script src="rp2040_usb/web/app.js"></script>
+</body>
+</html>
