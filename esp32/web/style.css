@@ -314,9 +314,27 @@ textarea#src {
   padding: 16px;
 }
 
+/* ---- formatting toolbar (JS-injected above the editor panes) ----------- */
+.toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.tbtn {
+  font-family: var(--mono);
+  font-size: 0.82em;
+  font-weight: 600;
+  line-height: 1;
+  min-width: 32px;
+  padding: 7px 9px;
+  color: var(--muted);
+  background: var(--inset);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+.tbtn:hover { color: var(--accent); border-color: var(--accent); box-shadow: 0 0 10px var(--glow); }
+.tbtn:active { transform: translateY(1px); }
+
 /* ---- motion ------------------------------------------------------------ */
 @media (prefers-reduced-motion: no-preference) {
-  .btn, a.doc, input, textarea, ul.docs li { transition: box-shadow .12s ease, color .12s ease, border-color .12s ease, background .12s ease; }
+  .btn, .tbtn, a.doc, input, textarea, ul.docs li { transition: box-shadow .12s ease, color .12s ease, border-color .12s ease, background .12s ease; }
   h1:not(.fname)::after { animation: blink 1.05s steps(1) infinite; }
   @keyframes blink { 50% { opacity: 0; } }
 }

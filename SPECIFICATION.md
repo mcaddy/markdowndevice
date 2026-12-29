@@ -199,6 +199,12 @@ All pages are **server-rendered HTML** and fully functional without JS
 - **FR-7** If the enhancement scripts fail to load or run, the page MUST remain
   a working textarea + Save form (graceful degradation). The preview MAY fall
   back to showing the raw source as preformatted text.
+- **FR-8** The editor SHOULD present a **formatting toolbar** that inserts or
+  wraps markdown markup (heading, bold, italic, inline/fenced code, link,
+  blockquote, bullet/numbered list, horizontal rule) around the textarea
+  selection. Because it is JS-only, it MUST be injected by the enhancement
+  script — never server-rendered — so it is simply absent (no dead controls)
+  when JS is off (FR-7).
 
 ### 5.4 Markdown rendering (client-side)
 
