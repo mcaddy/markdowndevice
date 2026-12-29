@@ -267,7 +267,10 @@ requests incrementally as bytes arrive and streams responses.
 
 - **HTTP-6** `name` for `/save` and `/delete` comes from the form body;
   `/edit`'s from the query string; `/doc/<name>`'s from the path. All are
-  percent/`+`-decoded and then sanitised (DOC-3).
+  percent/`+`-decoded and then sanitised (DOC-3). The **sanitised** value —
+  never the raw decoded input — MUST be used wherever the name is reflected
+  back to the client, including the `/save` `Location:` redirect, so that
+  embedded CR/LF cannot inject response headers (HTTP response splitting).
 - **HTTP-7** `/upload` MUST parse `multipart/form-data`: extract the boundary
   from `Content-Type` (handle quoted boundary), find the first part bearing a
   `filename="..."`, and store that part's content under the (sanitised)

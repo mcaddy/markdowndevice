@@ -404,19 +404,24 @@ static void handle_save(http_conn_t *c) {
   if (form_get((const char *) c->body, c->body_len, "name", name, sizeof(name)) != 0) {
     respond_text(c, "400 Bad Request", "Missing name"); return;
   }
+  /* Sanitise up front: the name is also reflected in the Location: redirect
+   * below, where embedded CR/LF would allow HTTP response-header injection. */
+  char safe[DOCSTORE_MAX_NAME + 1];
+  if (docstore_sanitize(safe, name) != 0) { respond_text(c, "400 Bad Request", "Bad name"); return; }
+
   /* The body field can be large; decode it in place into a fresh buffer. */
   char *bodyval = (char *) malloc(c->body_len + 1);
   if (!bodyval) { respond_text(c, "500 Internal Server Error", "OOM"); return; }
   if (form_get((const char *) c->body, c->body_len, "body", bodyval, c->body_len + 1) != 0) {
     bodyval[0] = '\0';   /* allow saving an empty document */
   }
-  int rc = docstore_write(name, bodyval, (uint32_t) strlen(bodyval));
+  int rc = docstore_write(safe, bodyval, (uint32_t) strlen(bodyval));
   free(bodyval);
   if (rc != 0) { respond_text(c, "500 Internal Server Error", "Write failed"); return; }
 
   char loc[128];
-  /* Re-open the editor on the saved file. name is already sanitised-safe chars. */
-  snprintf(loc, sizeof(loc), "/edit?name=%s", name);
+  /* Re-open the editor on the saved file (safe has no CR/LF or unsafe chars). */
+  snprintf(loc, sizeof(loc), "/edit?name=%s", safe);
   respond_redirect(c, loc);
 }
 
