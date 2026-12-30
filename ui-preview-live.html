@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Markdown Editor - live UI preview</title>
+<style>
+/* Markdown editor — "dev / terminal" theme.
+
+   Design intent: a confident, modern developer-appliance look (mono, boxy,
+   accent glow, prompt glyphs) tuned for capable browsers (Android / PC), that
+   DEGRADES GRACEFULLY rather than being held back by the worst screen:
+
+     * default                       -> glossy dark terminal
+     * prefers-color-scheme: light   -> light high-contrast terminal
+     * update: slow / monochrome      -> flat black-on-white, no glow/motion
+                                        (the e-ink floor; detected, not assumed)
+
+   Colour never carries meaning alone: bracketed [buttons], weight, and prompt
+   glyphs ($ > ##) stay legible even in the monochrome floor. Core actions are
+   plain server-rendered forms — this file only adds polish. */
+
+:root {
+  /* dark terminal (default) */
+  --bg:        #0b0e0c;
+  --surface:   #0f1410;
+  --inset:     #080b09;
+  --ink:       #d6e2d1;
+  --muted:     #7d8c79;
+  --line-soft: #243025;
+  --line:      #3a4a39;
+  --accent:    #46d36a;   /* primary — green */
+  --accent-dim:#2ea043;
+  --warn:      #ffb545;   /* secondary — amber (unsaved / caution) */
+  --on-accent: #06140a;
+  --code-bg:   #0a0f0b;
+  --glow:      rgba(70,211,106,.45);
+
+  --radius:   7px;
+  --radius-s: 5px;
+  --gap:      16px;
+  --maxw:     900px;
+  --mono: ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono",
+          "Fira Code", Menlo, Consolas, "Courier New", monospace;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg:        #f4f6f2;
+    --surface:   #ffffff;
+    --inset:     #eef1ec;
+    --ink:       #16201a;
+    --muted:     #5a6b58;
+    --line-soft: #d7e0d3;
+    --line:      #1c2a1d;
+    --accent:    #1a7f37;
+    --accent-dim:#176a2e;
+    --warn:      #9a6400;
+    --on-accent: #ffffff;
+    --code-bg:   #eef1ec;
+    --glow:      rgba(26,127,55,.30);
+  }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+html, body { margin: 0; padding: 0; }
+
+body {
+  font-family: var(--mono);
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--ink);
+  background: var(--bg);
+  max-width: var(--maxw);
+  margin: 0 auto;
+  padding: clamp(16px, 4vw, 32px);
+}
+::selection { background: var(--accent); color: var(--on-accent); }
+
+/* Prompt-style headings */
+h1 {
+  font-size: 1.5em;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 0 0 0.7em;
+}
+h1::before { content: "> "; color: var(--accent); text-shadow: 0 0 10px var(--glow); }
+h1:not(.fname)::after {           /* blinking cursor on the home title only */
+  content: "\2587";
+  margin-left: 2px;
+  color: var(--accent);
+}
+h2 { font-size: 1em; margin: 0 0 0.5em; }
+
+a { color: var(--accent); }
+a:focus-visible, .btn:focus-visible,
+input:focus-visible, textarea:focus-visible, button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent), 0 0 14px var(--glow);
+  border-radius: var(--radius-s);
+}
+
+/* ---- cards / panels ---------------------------------------------------- */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  padding: clamp(14px, 3vw, 20px);
+  margin-bottom: var(--gap);
+}
+.card h2 {
+  color: var(--muted);
+  font-size: 0.72em;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--line-soft);
+  padding-bottom: 8px;
+  margin-bottom: 14px;
+}
+.card h2::before { content: "## "; color: var(--accent); }
+
+/* "$ " prompt before the new-doc / upload forms (direct children only) */
+.card > form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.card > form::before {
+  content: "$";
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* ---- document list ----------------------------------------------------- */
+ul.docs { list-style: none; padding: 0; margin: 0; }
+ul.docs li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 8px;
+  margin: 0 -8px;
+  border-radius: var(--radius-s);
+  border-bottom: 1px solid var(--line-soft);
+}
+ul.docs li:last-child { border-bottom: none; }
+ul.docs li.empty { color: var(--muted); font-style: italic; border: none; }
+a.doc {
+  font-weight: 700;
+  flex: 1 1 auto;
+  min-width: 150px;
+  color: var(--ink);
+  text-decoration: none;
+}
+a.doc::before { content: "\2022 "; color: var(--accent); }
+a.doc:hover, a.doc:focus-visible { color: var(--accent); text-decoration: underline; }
+.sz {
+  color: var(--muted);
+  font-size: 0.78em;
+  font-variant-numeric: tabular-nums;
+}
+@media (hover: hover) {
+  ul.docs li:hover { background: var(--inset); }
+}
+
+/* ---- buttons: [bracketed] terminal commands ---------------------------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--mono);
+  font-size: 0.82em;
+  font-weight: 600;
+  text-transform: lowercase;
+  line-height: 1;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  padding: 7px 10px;
+  border-radius: var(--radius-s);
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn::before { content: "["; color: var(--muted); margin-right: 1px; }
+.btn::after  { content: "]"; color: var(--muted); margin-left: 1px; }
+.btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: 0 0 12px var(--glow);
+}
+.btn:hover::before, .btn:hover::after { color: var(--accent); }
+.btn:active { transform: translateY(1px); }
+.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+.btn.primary::before, .btn.primary::after { color: var(--on-accent); opacity: 0.7; }
+.btn.primary:hover { background: var(--accent-dim); border-color: var(--accent-dim); color: var(--on-accent); }
+.btn.danger { color: var(--muted); border-color: var(--line-soft); border-style: dashed; }
+.btn.danger:hover { color: var(--warn); border-color: var(--warn); border-style: solid; box-shadow: 0 0 12px rgba(255,181,69,.3); }
+.btn.danger:hover::before, .btn.danger:hover::after { color: var(--warn); }
+form.inline { display: inline; margin: 0; }
+
+/* ---- inputs ------------------------------------------------------------ */
+input[type=text], input[type=file] {
+  font-family: var(--mono);
+  font-size: 0.95em;
+  padding: 9px 11px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-s);
+  background: var(--inset);
+  color: var(--ink);
+  caret-color: var(--accent);
+}
+input[type=text] { flex: 1 1 200px; min-width: 0; }
+input[type=text]::placeholder { color: var(--muted); }
+input:focus-visible { border-color: var(--accent); }
+
+/* ---- editor ------------------------------------------------------------ */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.topbar .fname {
+  flex: 1 1 auto;
+  font-size: 1.05em;
+  margin: 0;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+.panes { display: flex; gap: 14px; align-items: stretch; }
+textarea#src {
+  flex: 1 1 50%;
+  min-height: 62vh;
+  width: 100%;
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 1.55;
+  padding: 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-s);
+  background: var(--inset);
+  color: var(--ink);
+  caret-color: var(--accent);
+  resize: vertical;
+  -moz-tab-size: 2; tab-size: 2;
+}
+.preview {
+  flex: 1 1 50%;
+  min-height: 62vh;
+  padding: 14px 18px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  overflow-wrap: break-word;
+}
+.preview > :first-child { margin-top: 0; }
+.preview h1, .preview h2, .preview h3 { line-height: 1.25; }
+.preview h1 { font-size: 1.4em; }
+.preview h1::before { content: none; }
+.preview h2 {
+  font-size: 1.18em; text-transform: none; letter-spacing: 0;
+  color: var(--ink); border-bottom: 1px solid var(--line-soft); padding-bottom: 0.2em;
+}
+.preview h2::before { content: none; }
+.preview a { text-decoration: underline; }
+.preview pre {
+  background: var(--code-bg);
+  border: 1px solid var(--line-soft);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-s);
+  padding: 12px 14px;
+  overflow-x: auto;
+  font-size: 0.88em;
+}
+.preview code {
+  font-family: var(--mono);
+  font-size: 0.88em;
+  background: var(--code-bg);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+.preview pre code { padding: 0; background: none; }
+.preview blockquote {
+  border-left: 3px solid var(--accent);
+  margin: 0.6em 0;
+  padding: 0.1em 14px;
+  color: var(--muted);
+}
+.preview hr { border: none; border-top: 1px solid var(--line-soft); margin: 1.4em 0; }
+.preview img { max-width: 100%; border-radius: var(--radius-s); }
+.preview table { border-collapse: collapse; width: 100%; margin: 0.6em 0; font-size: 0.95em; }
+.preview th, .preview td { border: 1px solid var(--line-soft); padding: 6px 10px; text-align: left; }
+.preview th { background: var(--code-bg); }
+
+.actions {
+  position: sticky;
+  bottom: 0;
+  margin-top: 16px;
+  padding: 12px 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: linear-gradient(to top, var(--bg) 72%, transparent);
+}
+.muted { color: var(--muted); font-size: 0.82em; }
+#status:not(:empty)::before { content: "\25CF\00A0"; color: var(--warn); }
+.warn {
+  border: 1px dashed var(--warn);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--ink);
+  padding: 16px;
+}
+
+/* ---- formatting toolbar (JS-injected above the editor panes) ----------- */
+.toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.tbtn {
+  font-family: var(--mono);
+  font-size: 0.82em;
+  font-weight: 600;
+  line-height: 1;
+  min-width: 32px;
+  padding: 7px 9px;
+  color: var(--muted);
+  background: var(--inset);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+.tbtn:hover { color: var(--accent); border-color: var(--accent); box-shadow: 0 0 10px var(--glow); }
+.tbtn:active { transform: translateY(1px); }
+
+/* ---- motion ------------------------------------------------------------ */
+@media (prefers-reduced-motion: no-preference) {
+  .btn, .tbtn, a.doc, input, textarea, ul.docs li { transition: box-shadow .12s ease, color .12s ease, border-color .12s ease, background .12s ease; }
+  h1:not(.fname)::after { animation: blink 1.05s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+}
+
+/* Stack the editor panes on narrow screens. */
+@media (max-width: 700px) {
+  .panes { flex-direction: column; }
+  textarea#src, .preview { min-height: 42vh; }
+}
+
+/* ---- e-ink floor: flat, monochrome, motionless ------------------------- */
+@media (update: slow), (monochrome) {
+  :root {
+    --bg:#fff; --surface:#fff; --inset:#f2f2f2;
+    --ink:#000; --muted:#333;
+    --line-soft:#999; --line:#000;
+    --accent:#000; --accent-dim:#000; --warn:#000; --on-accent:#fff;
+    --code-bg:#f0f0f0; --glow:transparent;
+  }
+  * { animation: none !important; transition: none !important; box-shadow: none !important; text-shadow: none !important; }
+  .btn.primary { background: #000; color: #fff; }
+}
+
+</style>
+</head>
+<body>
+
+<h1>Markdown Editor</h1>
+
+<section class="card"><h2>Documents</h2><ul class="docs">
+  <li><a class="doc" href="#">notes.md</a> <span class="sz">2048 B</span> <a class="btn" href="#">download</a> <form class="inline" onsubmit="return false"><input type="hidden" value="notes.md"><button class="btn danger" type="submit">delete</button></form></li>
+  <li><a class="doc" href="#">project-ideas.md</a> <span class="sz">8192 B</span> <a class="btn" href="#">download</a> <form class="inline" onsubmit="return false"><input type="hidden" value="project-ideas.md"><button class="btn danger" type="submit">delete</button></form></li>
+  <li><a class="doc" href="#">todo.md</a> <span class="sz">311 B</span> <a class="btn" href="#">download</a> <form class="inline" onsubmit="return false"><input type="hidden" value="todo.md"><button class="btn danger" type="submit">delete</button></form></li>
+</ul></section>
+
+<section class="card"><h2>New document</h2>
+<form onsubmit="return false">
+<input type="text" name="name" placeholder="notes.md" required>
+<button class="btn primary" type="submit">Create / open</button></form></section>
+
+<section class="card"><h2>Upload</h2>
+<form onsubmit="return false">
+<input type="file" name="file" accept=".md,.markdown,.txt,text/*" required>
+<button class="btn primary" type="submit">Upload</button></form></section>
+
+<hr style="border:none;border-top:1px dashed var(--line-soft);margin:40px 0">
+<p class="muted">editor view below (the formatting toolbar is injected by app.js) &darr;</p>
+
+<div class="topbar"><a class="btn" href="#">&larr; All docs</a><h1 class="fname">project-ideas.md</h1><a class="btn" href="#">Download</a></div>
+
+<form class="editor" onsubmit="return false"><input type="hidden" name="name" value="project-ideas.md">
+<div class="panes">
+<textarea id="src" name="body" spellcheck="false"># Project ideas
+
+A zero-install **markdown appliance** you just plug in.
+
+## Why
+- Works with *JavaScript disabled*
+- Survives power loss
+
+Try the toolbar buttons above: select text and click **B**, or put the caret on a line and click **H**.
+
+```
+int docstore_sanitize(char *out, const char *in);
+```
+
+> The device never renders markdown - the browser does.
+</textarea>
+<div id="preview" class="preview"></div>
+</div>
+<div class="actions"><button class="btn primary" type="submit">Save</button><span id="status" class="muted"></span></div></form>
+
+<script>
+/* Tiny Markdown -> HTML renderer (ES5, no dependencies).
+ *
+ * Intentionally small and compatible with old browsers (e.g. the Kindle
+ * experimental browser). Supports headings, bold/italic, inline & fenced
+ * code, links, images, blockquotes, ordered/unordered lists, horizontal
+ * rules and paragraphs. Input is HTML-escaped first, so preview is safe. */
+(function (global) {
+  "use strict";
+
+  function esc(s) {
+    return s.replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;");
+  }
+
+  function inline(s) {
+    /* code spans first, protected from other rules via placeholders */
+    var codes = [];
+    s = s.replace(/`([^`]+)`/g, function (m, c) {
+      codes.push("<code>" + c + "</code>");
+      return "\x1a" + (codes.length - 1) + "\x1a";
+    });
+
+    /* images ![alt](url) */
+    s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g,
+      '<img alt="$1" src="$2">');
+    /* links [text](url) */
+    s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,
+      '<a href="$2">$1</a>');
+
+    /* bold then italic */
+    s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    s = s.replace(/__([^_]+)__/g, "<strong>$1</strong>");
+    s = s.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+    s = s.replace(/_([^_]+)_/g, "<em>$1</em>");
+
+    /* restore code spans */
+    s = s.replace(/\x1a(\d+)\x1a/g, function (m, i) { return codes[+i]; });
+    return s;
+  }
+
+  function render(src) {
+    src = String(src == null ? "" : src);
+    var lines = esc(src).replace(/\r\n?/g, "\n").split("\n");
+    var out = [];
+    var i = 0;
+    var listType = null;   /* "ul" | "ol" | null */
+
+    function closeList() {
+      if (listType) { out.push("</" + listType + ">"); listType = null; }
+    }
+
+    while (i < lines.length) {
+      var line = lines[i];
+
+      /* fenced code block */
+      if (/^```/.test(line)) {
+        closeList();
+        i++;
+        var buf = [];
+        while (i < lines.length && !/^```/.test(lines[i])) { buf.push(lines[i]); i++; }
+        if (i < lines.length) i++; /* skip closing fence */
+        out.push("<pre><code>" + buf.join("\n") + "</code></pre>");
+        continue;
+      }
+
+      /* blank line */
+      if (/^\s*$/.test(line)) { closeList(); i++; continue; }
+
+      /* horizontal rule */
+      if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) {
+        closeList(); out.push("<hr>"); i++; continue;
+      }
+
+      /* heading */
+      var h = /^(#{1,6})\s+(.*)$/.exec(line);
+      if (h) {
+        closeList();
+        var lvl = h[1].length;
+        out.push("<h" + lvl + ">" + inline(h[2]) + "</h" + lvl + ">");
+        i++; continue;
+      }
+
+      /* blockquote (single level) */
+      if (/^\s*>\s?/.test(line)) {
+        closeList();
+        var q = [];
+        while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
+          q.push(lines[i].replace(/^\s*>\s?/, "")); i++;
+        }
+        out.push("<blockquote>" + inline(q.join(" ")) + "</blockquote>");
+        continue;
+      }
+
+      /* unordered list */
+      if (/^\s*[-*+]\s+/.test(line)) {
+        if (listType !== "ul") { closeList(); out.push("<ul>"); listType = "ul"; }
+        out.push("<li>" + inline(line.replace(/^\s*[-*+]\s+/, "")) + "</li>");
+        i++; continue;
+      }
+
+      /* ordered list */
+      if (/^\s*\d+\.\s+/.test(line)) {
+        if (listType !== "ol") { closeList(); out.push("<ol>"); listType = "ol"; }
+        out.push("<li>" + inline(line.replace(/^\s*\d+\.\s+/, "")) + "</li>");
+        i++; continue;
+      }
+
+      /* paragraph: gather consecutive plain lines */
+      closeList();
+      var para = [line];
+      i++;
+      while (i < lines.length && !/^\s*$/.test(lines[i]) &&
+             !/^(#{1,6}\s|```|\s*>|\s*[-*+]\s|\s*\d+\.\s)/.test(lines[i])) {
+        para.push(lines[i]); i++;
+      }
+      out.push("<p>" + inline(para.join(" ")) + "</p>");
+    }
+    closeList();
+    return out.join("\n");
+  }
+
+  global.renderMarkdown = render;
+})(this);
+
+</script>
+<script>
+/* Editor enhancement (ES5). Progressive: if this fails to load or run, the
+ * page is still a working textarea + Save form. Adds a live preview pane and
+ * a small "unsaved changes" indicator, plus Ctrl/Cmd+S to save. */
+(function () {
+  "use strict";
+
+  var src = document.getElementById("src");
+  var preview = document.getElementById("preview");
+  var status = document.getElementById("status");
+  if (!src || !preview) return;
+
+  var saved = src.value;
+  var timer = null;
+
+  function renderNow() {
+    if (typeof window.renderMarkdown === "function") {
+      preview.innerHTML = window.renderMarkdown(src.value);
+    } else {
+      /* fallback: show as preformatted text */
+      preview.textContent = src.value;
+    }
+  }
+
+  function markDirty() {
+    if (!status) return;
+    status.textContent = (src.value !== saved) ? "unsaved changes" : "";
+  }
+
+  function onInput() {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(renderNow, 150);
+    markDirty();
+  }
+
+  if (src.addEventListener) {
+    src.addEventListener("input", onInput, false);
+    src.addEventListener("keyup", onInput, false); /* older browsers */
+  } else if (src.attachEvent) {
+    src.attachEvent("onkeyup", onInput);
+  }
+
+  /* Ctrl/Cmd+S submits the form instead of triggering the browser save. */
+  document.addEventListener && document.addEventListener("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && (e.key === "s" || e.keyCode === 83)) {
+      if (e.preventDefault) e.preventDefault();
+      var form = src.form;
+      if (form) form.submit();
+    }
+  }, false);
+
+  /* --- formatting toolbar --------------------------------------------------
+   * Built in JS and inserted at runtime, so when JavaScript is off (e-reader
+   * browsers) no dead buttons appear and plain typing still works (FR-7/FR-8). */
+  function applyChange() { renderNow(); markDirty(); }
+
+  function selRange() {
+    var s = src.selectionStart, e = src.selectionEnd;
+    if (typeof s !== "number") { s = e = src.value.length; }
+    return [s, e];
+  }
+  function setSel(s, e) {
+    src.focus();
+    if (src.setSelectionRange) src.setSelectionRange(s, e);
+  }
+
+  /* wrap the selection (or a placeholder) with before/after markers */
+  function wrap(before, after, placeholder) {
+    var r = selRange(), s = r[0], e = r[1], v = src.value;
+    var mid = v.slice(s, e) || placeholder || "";
+    src.value = v.slice(0, s) + before + mid + after + v.slice(e);
+    setSel(s + before.length, s + before.length + mid.length);
+    applyChange();
+  }
+
+  /* prefix every line the selection touches (headings, quotes, lists) */
+  function linePrefix(prefix) {
+    var r = selRange(), s = r[0], e = r[1], v = src.value;
+    var ls = v.lastIndexOf("\n", s - 1) + 1;
+    var block = v.slice(ls, e);
+    var out = block === "" ? prefix : block.replace(/^/gm, prefix);
+    src.value = v.slice(0, ls) + out + v.slice(e);
+    setSel(ls, ls + out.length);
+    applyChange();
+  }
+
+  /* drop a block (e.g. a rule) onto its own line */
+  function insertBlock(text) {
+    var r = selRange(), s = r[0], v = src.value;
+    var pre = (s > 0 && v.charAt(s - 1) !== "\n") ? "\n" : "";
+    var ins = pre + text + "\n";
+    src.value = v.slice(0, s) + ins + v.slice(s);
+    setSel(s + ins.length, s + ins.length);
+    applyChange();
+  }
+
+  /* fenced code block around the selection */
+  function fenced() {
+    var r = selRange(), s = r[0], e = r[1], v = src.value;
+    var mid = v.slice(s, e) || "code";
+    var pre = (s > 0 && v.charAt(s - 1) !== "\n") ? "\n" : "";
+    var block = pre + "```\n" + mid + "\n```\n";
+    src.value = v.slice(0, s) + block + v.slice(e);
+    var cs = s + pre.length + 4;   /* just after the opening fence + newline */
+    setSel(cs, cs + mid.length);
+    applyChange();
+  }
+
+  var BUTTONS = [
+    ["H",      "Heading",         function () { linePrefix("# "); }],
+    ["B",      "Bold",            function () { wrap("**", "**", "bold"); }],
+    ["I",      "Italic",          function () { wrap("*", "*", "italic"); }],
+    ["`",      "Inline code",     function () { wrap("`", "`", "code"); }],
+    ["{ }",    "Code block",      fenced],
+    ["“", "Quote",           function () { linePrefix("> "); }],
+    ["•", "Bullet list",     function () { linePrefix("- "); }],
+    ["1.",     "Numbered list",   function () { linePrefix("1. "); }],
+    ["link",   "Link",            function () { wrap("[", "](https://)", "text"); }],
+    ["—", "Horizontal rule", function () { insertBlock("---"); }]
+  ];
+
+  var bar = document.createElement("div");
+  bar.className = "toolbar";
+  bar.setAttribute("role", "toolbar");
+  bar.setAttribute("aria-label", "Markdown formatting");
+  for (var bi = 0; bi < BUTTONS.length; bi++) {
+    (function (def) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "tbtn";
+      b.appendChild(document.createTextNode(def[0]));
+      b.title = def[1];
+      b.setAttribute("aria-label", def[1]);
+      b.onclick = function () { def[2](); return false; };
+      bar.appendChild(b);
+    })(BUTTONS[bi]);
+  }
+  var panes = src.parentNode;   /* .panes */
+  if (panes && panes.parentNode) panes.parentNode.insertBefore(bar, panes);
+
+  renderNow();
+  markDirty();
+})();
+
+</script>
+</body>
+</html>
