@@ -87,6 +87,28 @@ cmake --build build          # -> build/markdowndevice.uf2
 - There are no unit tests; validate against the acceptance checklist in
   `SPECIFICATION.md §10` (works from a browser with JS disabled).
 
+## esp32 — build / flash
+
+Prerequisites: ESP-IDF (builds/runs on **v6.1**) with its tools on `PATH`
+(`. $IDF_PATH/export.sh`), Python 3. Needs a **≥4 MB flash** part (the
+`partitions.csv` carves out a LittleFS region). See `esp32/README.md`.
+
+```sh
+cd esp32
+idf.py set-target esp32         # or esp32s3 / esp32c3 / esp32c6
+idf.py menuconfig               # (optional) Wi-Fi SSID / password / channel
+idf.py build                    # -> build/*.bin (web/ re-bundled via embed_web.py)
+idf.py -p <PORT> flash monitor  # e.g. -p COM5 (Windows) or -p /dev/ttyUSB0
+```
+
+- Clean rebuild: `idf.py fullclean` (or `rm -rf build`) then re-configure.
+- Config lives under `menuconfig` → "Markdown Device (Wi-Fi AP)"; retarget a
+  different chip with `idf.py set-target` (adjust `partitions.csv` for <4 MB).
+- **Debug output is USB-serial** here (`idf.py monitor`) — unlike the rp2040,
+  whose USB is consumed by the network class.
+- The FS region survives an ordinary `idf.py flash`; `idf.py erase-flash` wipes
+  it. Same acceptance checklist as above (`SPECIFICATION.md §10`).
+
 ## Key configuration knobs (rp2040_usb)
 
 - FS region size: `LFS_FLASH_FS_SIZE` in `src/fs/lfs_flash.h` (default top 1 MiB;
